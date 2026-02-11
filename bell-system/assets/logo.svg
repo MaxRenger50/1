@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1C4E80"/>
+      <stop offset="1" stop-color="#102A43"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="72" fill="url(#bg)"/>
+  <g fill="#D9A404" stroke="#EBCB6B" stroke-width="6">
+    <path d="M256 92l96 54v78c0 106-74 167-96 182-22-15-96-76-96-182v-78z"/>
+    <path d="M206 232h100v34H206z" fill="#1C4E80" stroke="none"/>
+    <path d="M256 160c-26 0-46 20-46 46s20 46 46 46 46-20 46-46-20-46-46-46zm0 28a18 18 0 110 36 18 18 0 010-36z"/>
+    <path d="M190 288h132v28H190z"/>
+    <path d="M172 330h168v26H172z"/>
+  </g>
+  <text x="256" y="428" text-anchor="middle" font-size="44" fill="#D9A404" font-family="Segoe UI,Arial" font-weight="700">SCHOOL BELL</text>
+</svg>
