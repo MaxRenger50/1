@@ -40,6 +40,9 @@ from .scheduler import BellScheduler
 from .styles import build_stylesheet
 from .utils import WEEKDAYS, ensure_windows_autostart
 
+APP_NAME = "Mahinda Rajapaksha College Bell System"
+APP_VERSION = "v1.0.0"
+
 
 @dataclass
 class AppSettings:
@@ -54,7 +57,7 @@ class ScheduleDialog(QDialog):
         super().__init__(parent)
         self.audio = audio
         self.setWindowTitle("Schedule Entry")
-        self.resize(420, 400)
+        self.resize(460, 420)
 
         layout = QVBoxLayout(self)
         form = QFormLayout()
@@ -67,12 +70,12 @@ class ScheduleDialog(QDialog):
         self.sound_input = QLineEdit()
         browse = QPushButton("Browse")
         browse.clicked.connect(self._browse_sound)
-        row = QHBoxLayout()
-        row.addWidget(self.sound_input)
-        row.addWidget(browse)
-        wrapper = QWidget()
-        wrapper.setLayout(row)
-        form.addRow("Sound", wrapper)
+        sound_row = QHBoxLayout()
+        sound_row.addWidget(self.sound_input)
+        sound_row.addWidget(browse)
+        sound_wrap = QWidget()
+        sound_wrap.setLayout(sound_row)
+        form.addRow("Sound", sound_wrap)
 
         self.volume = QSlider(Qt.Horizontal)
         self.volume.setRange(0, 100)
@@ -91,8 +94,7 @@ class ScheduleDialog(QDialog):
         day_row = QHBoxLayout()
         for day in WEEKDAYS:
             cb = QCheckBox(day)
-            if day in WEEKDAYS[:5]:
-                cb.setChecked(True)
+            cb.setChecked(day in WEEKDAYS[:5])
             self.day_checks[day] = cb
             day_row.addWidget(cb)
         day_wrap = QWidget()
@@ -122,15 +124,14 @@ class ScheduleDialog(QDialog):
             self.sound_input.setText(file_path)
 
     def _test_sound(self) -> None:
-        if not self.sound_input.text().strip():
+        sound_path = self.sound_input.text().strip()
+        if not sound_path:
             QMessageBox.warning(self, "Missing", "Choose a sound file first.")
             return
         if self.fade_enabled.isChecked():
-            ok, msg = self.audio.play_sound_with_fade(
-                self.sound_input.text().strip(), self.volume.value(), self.fade_spin.value()
-            )
+            ok, msg = self.audio.play_sound_with_fade(sound_path, self.volume.value(), self.fade_spin.value())
         else:
-            ok, msg = self.audio.play_sound(self.sound_input.text().strip(), self.volume.value())
+            ok, msg = self.audio.play_sound(sound_path, self.volume.value())
         if not ok:
             QMessageBox.warning(self, "Audio", msg)
 
@@ -160,16 +161,19 @@ class QuickBellDialog(QDialog):
     def __init__(self, defaults: AppSettings, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Quick Bell")
-        layout = QFormLayout(self)
+        form = QFormLayout(self)
+
         self.name = QLineEdit()
         self.sound = QLineEdit()
         browse = QPushButton("Browse")
         browse.clicked.connect(self._browse)
-        row = QHBoxLayout()
-        row.addWidget(self.sound)
-        row.addWidget(browse)
-        wrapper = QWidget()
-        wrapper.setLayout(row)
+
+        sound_row = QHBoxLayout()
+        sound_row.addWidget(self.sound)
+        sound_row.addWidget(browse)
+        sound_wrap = QWidget()
+        sound_wrap.setLayout(sound_row)
+
         self.volume = QSpinBox()
         self.volume.setRange(0, 100)
         self.volume.setValue(defaults.default_volume)
@@ -178,18 +182,23 @@ class QuickBellDialog(QDialog):
         self.fade_ms.setRange(0, 8000)
         self.fade_ms.setValue(defaults.default_fade_ms)
 
-        layout.addRow("Name", self.name)
-        layout.addRow("Sound", wrapper)
-        layout.addRow("Volume", self.volume)
-        layout.addRow("Fade", self.fade)
-        layout.addRow("Fade (ms)", self.fade_ms)
+        form.addRow("Name", self.name)
+        form.addRow("Sound", sound_wrap)
+        form.addRow("Volume", self.volume)
+        form.addRow("Fade", self.fade)
+        form.addRow("Fade (ms)", self.fade_ms)
 
         save = QPushButton("Save")
         save.clicked.connect(self.accept)
-        layout.addRow(save)
+        form.addRow(save)
 
     def _browse(self) -> None:
-        file_path, _ = QFileDialog.getOpenFileName(self, "Select sound", str(Path.cwd()), "Audio Files (*.wav *.mp3 *.ogg)")
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select sound",
+            str(Path.cwd()),
+            "Audio Files (*.wav *.mp3 *.ogg)",
+        )
         if file_path:
             self.sound.setText(file_path)
 
@@ -202,8 +211,8 @@ class MainWindow(QMainWindow):
         self.scheduler = scheduler
         self.settings = self._load_settings()
 
-        self.setWindowTitle("Smart School Bell System")
-        self.resize(1200, 760)
+        self.setWindowTitle(APP_NAME)
+        self.resize(1280, 780)
 
         self._build_ui()
         self._setup_tray()
@@ -227,7 +236,7 @@ class MainWindow(QMainWindow):
         if not logo_path.exists():
             logo_path = Path(__file__).resolve().parent.parent / "assets" / "logo.svg"
         if logo_path.exists():
-            pix = QPixmap(str(logo_path)).scaled(140, 140, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pix = QPixmap(str(logo_path)).scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation)
             logo.setPixmap(pix)
         else:
             logo.setText("🏫")
@@ -235,10 +244,15 @@ class MainWindow(QMainWindow):
             logo.setStyleSheet("font-size: 58px;")
         sidebar_layout.addWidget(logo)
 
-        title = QLabel("Royal Crest Bell")
+        title = QLabel("Mahinda Rajapaksha\nCollege")
         title.setObjectName("SubHeading")
         title.setAlignment(Qt.AlignCenter)
         sidebar_layout.addWidget(title)
+
+        self.version_sidebar_label = QLabel(f"Version {APP_VERSION}")
+        self.version_sidebar_label.setObjectName("VersionTag")
+        self.version_sidebar_label.setAlignment(Qt.AlignCenter)
+        sidebar_layout.addWidget(self.version_sidebar_label)
 
         self.nav = QListWidget()
         for item in ["Dashboard", "Schedule", "Shortcuts", "Settings"]:
@@ -246,53 +260,109 @@ class MainWindow(QMainWindow):
         self.nav.setCurrentRow(0)
         sidebar_layout.addWidget(self.nav, 1)
 
+        sidebar_layout.addStretch(1)
         root_layout.addWidget(sidebar, 1)
 
-        self.stack = QStackedWidget()
-        root_layout.addWidget(self.stack, 4)
+        right_panel = QVBoxLayout()
+        topbar = QFrame()
+        topbar.setObjectName("HeroCard")
+        topbar_layout = QHBoxLayout(topbar)
 
+        self.topbar_title = QLabel(APP_NAME)
+        self.topbar_title.setObjectName("Heading")
+        self.topbar_version = QLabel(f"Version {APP_VERSION}")
+        self.topbar_version.setObjectName("VersionTag")
+        title_wrap = QVBoxLayout()
+        title_wrap.addWidget(self.topbar_title)
+        title_wrap.addWidget(self.topbar_version)
+
+        self.global_clock_label = QLabel("00:00:00")
+        self.global_clock_label.setObjectName("DigitalClock")
+        self.global_date_label = QLabel("--")
+        self.global_date_label.setObjectName("VersionTag")
+        clock_wrap = QVBoxLayout()
+        clock_wrap.addWidget(self.global_clock_label, alignment=Qt.AlignRight)
+        clock_wrap.addWidget(self.global_date_label, alignment=Qt.AlignRight)
+
+        topbar_layout.addLayout(title_wrap)
+        topbar_layout.addStretch(1)
+        topbar_layout.addLayout(clock_wrap)
+
+        right_panel.addWidget(topbar)
+
+        self.stack = QStackedWidget()
         self.dashboard_page = self._make_dashboard()
         self.schedule_page = self._make_schedule_page()
         self.shortcuts_page = self._make_shortcuts_page()
         self.settings_page = self._make_settings_page()
-
         self.stack.addWidget(self.dashboard_page)
         self.stack.addWidget(self.schedule_page)
         self.stack.addWidget(self.shortcuts_page)
         self.stack.addWidget(self.settings_page)
+        right_panel.addWidget(self.stack, 1)
+
+        root_layout.addLayout(right_panel, 4)
 
     def _make_dashboard(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
 
-        heading = QLabel("Dashboard")
-        heading.setObjectName("Heading")
-        layout.addWidget(heading)
+        hero = QFrame()
+        hero.setObjectName("HeroCard")
+        hero_layout = QHBoxLayout(hero)
 
-        card = QFrame()
-        card.setObjectName("Card")
-        card_layout = QVBoxLayout(card)
-
-        self.status_label = QLabel("System: Idle")
-        self.current_time_label = QLabel("--:--:--")
-        self.next_label = QLabel("Next bell: --")
-        test_btn = QPushButton("Test Bell")
+        hero_text = QLabel(
+            "Welcome to the Mahinda Rajapaksha College Bell System\n"
+            "Automated schedule control, one-click emergency bells, and tray-safe background operation."
+        )
+        hero_text.setWordWrap(True)
+        test_btn = QPushButton("Test Bell Now")
         test_btn.setObjectName("AccentButton")
         test_btn.clicked.connect(self._test_default_bell)
 
-        card_layout.addWidget(self.status_label)
-        card_layout.addWidget(self.current_time_label)
-        card_layout.addWidget(self.next_label)
-        card_layout.addWidget(test_btn)
-        card_layout.addStretch(1)
-        layout.addWidget(card)
+        hero_layout.addWidget(hero_text, 1)
+        hero_layout.addWidget(test_btn)
+        layout.addWidget(hero)
+
+        stats = QHBoxLayout()
+        self.status_card_value = QLabel("Idle")
+        self.status_card_value.setObjectName("StatValue")
+        self.next_card_value = QLabel("--")
+        self.next_card_value.setObjectName("StatValue")
+        self.count_card_value = QLabel("0")
+        self.count_card_value.setObjectName("StatValue")
+
+        stats.addWidget(self._stat_card("System Status", self.status_card_value))
+        stats.addWidget(self._stat_card("Next Bell", self.next_card_value))
+        stats.addWidget(self._stat_card("Total Schedules", self.count_card_value))
+        layout.addLayout(stats)
+
+        details = QFrame()
+        details.setObjectName("Card")
+        details_layout = QVBoxLayout(details)
+        self.status_label = QLabel("System: Idle")
+        self.current_time_label = QLabel("Current time: --")
+        self.next_label = QLabel("Next bell: --")
+        details_layout.addWidget(self.status_label)
+        details_layout.addWidget(self.current_time_label)
+        details_layout.addWidget(self.next_label)
+        layout.addWidget(details)
 
         self.clock_timer = QTimer(self)
         self.clock_timer.setInterval(1000)
         self.clock_timer.timeout.connect(self._update_clock)
         self.clock_timer.start()
-
         return page
+
+    def _stat_card(self, title: str, value_label: QLabel) -> QFrame:
+        card = QFrame()
+        card.setObjectName("Card")
+        card_layout = QVBoxLayout(card)
+        title_label = QLabel(title)
+        title_label.setObjectName("StatLabel")
+        card_layout.addWidget(title_label)
+        card_layout.addWidget(value_label)
+        return card
 
     def _make_schedule_page(self) -> QWidget:
         page = QWidget()
@@ -334,8 +404,8 @@ class MainWindow(QMainWindow):
         row.addWidget(add_btn)
         row.addWidget(remove_btn)
         row.addStretch(1)
-
         layout.addLayout(row)
+
         self.quick_list = QListWidget()
         self.quick_list.itemDoubleClicked.connect(self._trigger_quick_bell)
         layout.addWidget(self.quick_list)
@@ -365,7 +435,6 @@ class MainWindow(QMainWindow):
         layout.addRow("Theme", self.dark_mode_check)
         layout.addRow("Autostart", self.autostart_check)
         layout.addRow(save)
-
         return page
 
     def _setup_tray(self) -> None:
@@ -381,11 +450,9 @@ class MainWindow(QMainWindow):
         menu = QMenu()
         open_action = QAction("Open", self)
         open_action.triggered.connect(self.showNormal)
-
         self.pause_action = QAction("Pause Bell System", self)
         self.pause_action.setCheckable(True)
         self.pause_action.toggled.connect(lambda paused: self.scheduler.set_running(not paused))
-
         exit_action = QAction("Exit", self)
         exit_action.triggered.connect(self._exit_app)
 
@@ -422,7 +489,7 @@ class MainWindow(QMainWindow):
         self.db.set_setting("autostart", "1" if self.settings.autostart else "0")
 
         launch_script = f'"{Path(QApplication.applicationFilePath()).resolve()}"'
-        ok, message = ensure_windows_autostart(self.settings.autostart, "SmartSchoolBell", launch_script)
+        ok, message = ensure_windows_autostart(self.settings.autostart, "MRCBellSystem", launch_script)
         if not ok and self.settings.autostart:
             QMessageBox.warning(self, "Autostart", message)
 
@@ -433,8 +500,15 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(build_stylesheet(self.settings.dark_mode))
 
     def _update_clock(self) -> None:
-        self.current_time_label.setText(f"Current time: {QDateTime.currentDateTime().toString('hh:mm:ss AP')}")
-        self.next_label.setText(f"Next bell: {self.scheduler.get_next_bell_label()}")
+        now = QDateTime.currentDateTime()
+        self.global_clock_label.setText(now.toString("hh:mm:ss AP"))
+        self.global_date_label.setText(now.toString("dddd, dd MMMM yyyy"))
+        self.current_time_label.setText(f"Current time: {now.toString('hh:mm:ss AP')}")
+
+        next_bell = self.scheduler.get_next_bell_label()
+        self.next_label.setText(f"Next bell: {next_bell}")
+        self.next_card_value.setText(next_bell)
+        self.count_card_value.setText(str(len(self.db.fetch_schedules())))
 
     def _test_default_bell(self) -> None:
         schedules = self.db.fetch_schedules()
@@ -465,7 +539,6 @@ class MainWindow(QMainWindow):
         if not payload["sound_path"] or not payload["days"]:
             QMessageBox.warning(self, "Invalid", "Sound and at least one day are required.")
             return
-
         try:
             self.db.upsert_schedule(None, **payload)
             self.refresh_schedules()
@@ -476,7 +549,6 @@ class MainWindow(QMainWindow):
         schedule_id = self._selected_schedule_id()
         if schedule_id is None:
             return
-
         match = next((s for s in self.db.fetch_schedules() if s["id"] == schedule_id), None)
         if match is None:
             return
@@ -489,6 +561,7 @@ class MainWindow(QMainWindow):
         if not payload["sound_path"] or not payload["days"]:
             QMessageBox.warning(self, "Invalid", "Sound and at least one day are required.")
             return
+
         try:
             self.db.upsert_schedule(schedule_id, **payload)
             self.refresh_schedules()
@@ -508,11 +581,13 @@ class MainWindow(QMainWindow):
         dialog = QuickBellDialog(self.settings, self)
         if dialog.exec_() != QDialog.Accepted:
             return
+
         name = dialog.name.text().strip()
         sound = dialog.sound.text().strip()
         if not name or not sound:
             QMessageBox.warning(self, "Invalid", "Name and sound are required.")
             return
+
         self.db.create_quick_bell(name, sound, dialog.volume.value(), dialog.fade.isChecked(), dialog.fade_ms.value())
         self.refresh_quick_bells()
 
@@ -535,9 +610,11 @@ class MainWindow(QMainWindow):
 
     def _on_bell_triggered(self, schedule: dict[str, Any]) -> None:
         self.status_label.setText(f"System: Running ({schedule['time']})")
+        self.status_card_value.setText("Running")
 
     def _update_status_from_state(self, state: bool) -> None:
         self.status_label.setText("System: Running" if state else "System: Idle")
+        self.status_card_value.setText("Running" if state else "Idle")
 
     def refresh_schedules(self) -> None:
         schedules = self.db.fetch_schedules()
@@ -549,6 +626,7 @@ class MainWindow(QMainWindow):
             self.schedule_table.setItem(row, 3, QTableWidgetItem(str(sched["volume"])))
             self.schedule_table.setItem(row, 4, QTableWidgetItem("Yes" if sched["fade_enabled"] else "No"))
             self.schedule_table.setItem(row, 5, QTableWidgetItem(Path(sched["sound_path"]).name))
+        self.count_card_value.setText(str(len(schedules)))
 
     def refresh_quick_bells(self) -> None:
         self.quick_list.clear()
@@ -573,7 +651,7 @@ class MainWindow(QMainWindow):
         if self.tray.isVisible():
             self.hide()
             self.tray.showMessage(
-                "Smart School Bell",
+                APP_NAME,
                 "Application is still running in the system tray.",
                 QSystemTrayIcon.Information,
                 2500,
